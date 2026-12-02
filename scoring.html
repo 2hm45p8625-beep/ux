@@ -115,6 +115,8 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
 .sheet-body{flex:1;overflow:auto;width:100%;max-width:560px;margin:0 auto;padding:16px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .note{font-size:14px;color:var(--muted);margin:0}
 .note.warn{color:var(--g1);font-weight:600}
+.warnText,.warnBtn{color:var(--g1) !important;font-weight:700}
+.link[hidden]{display:none}
 .note[hidden]{display:none}
 .btn[hidden]{display:none}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -164,6 +166,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
     <span id="progText">已评 0 / 1</span>
     <span id="syncText">已自动保存在本机</span>
     <button type="button" class="link" id="btnAwake" hidden>屏幕常亮：关</button>
+    <button type="button" class="link warnBtn" id="exportText" hidden></button>
   </div>
 </header>
 
@@ -222,6 +225,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
   <div class="sheet-head"><h2 id="expTitle">导出成绩</h2><button type="button" class="chip" data-close>关闭</button></div>
   <div class="sheet-body">
     <section class="exp" id="dlBox">
+      <p class="note" id="lastExport"></p>
       <p class="note warn" id="wxNote" hidden>你现在是在微信（或 QQ、钉钉）里打开的，这类内置浏览器保存不了文件。请点右上角“···”，选“在浏览器中打开”（或把网址复制到 Safari / Chrome），再导出。</p>
       <p class="note">生成和评分表同样版式的 Excel 文件，总分、等级、统计汇总都带公式，存到手机或发给自己后还能继续改分。评到一半也可以随时下载，再次下载得到的是更新后的新文件。</p>
       <button type="button" class="btn solid" id="btnXlsx">下载 Excel 文件（.xlsx）</button>
@@ -305,13 +309,115 @@ function loadLocal(){
 }
 var state = loadLocal() || fresh();
 
+var saveOk = true, lastSavedAt = 0, syncMode = 'local', backupTimer = null, persistAsked = false;
+function clock(t){
+  var d = new Date(t), p = function(x){ return (x < 10 ? '0' : '') + x; };
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function paintSave(){
+  var el = $('syncText');
+  if (!saveOk){ el.textContent = '⚠ 保存失败，请马上导出留底'; el.className = 'warnText'; return; }
+  el.className = '';
+  var t = lastSavedAt ? ' ' + clock(lastSavedAt) : '';
+  el.textContent = syncMode === 'pending' ? '保存中…' : (syncMode === 'cloud' ? '已保存，云端有备份' + t : '已保存在本机' + t);
+}
+function setSync(m){ syncMode = m; paintSave(); }
+
+var idbP = null;
+function idbOpen(){
+  if (!idbP){
+    idbP = new Promise(function(res, rej){
+      try {
+        var q = indexedDB.open('qs-scoring-db', 1);
+        q.onupgradeneeded = function(){ q.result.createObjectStore('kv'); };
+        q.onsuccess = function(){ res(q.result); };
+        q.onerror = function(){ rej(q.error); };
+        q.onblocked = function(){ rej(new Error('blocked')); };
+      } catch(e){ rej(e); }
+    });
+  }
+  return idbP;
+}
+function idbPut(json){
+  idbOpen().then(function(db){
+    db.transaction('kv', 'readwrite').objectStore('kv').put(json, 'state');
+  }).catch(function(){});
+}
+function idbGet(){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var r = db.transaction('kv', 'readonly').objectStore('kv').get('state');
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  });
+}
 function saveLocal(){
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  var json = JSON.stringify(state);
+  try {
+    localStorage.setItem(KEY, json);
+    saveOk = (localStorage.getItem(KEY) === json);
+  } catch(e){ saveOk = false; }
+  if (saveOk) lastSavedAt = Date.now();
+  paintSave();
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(function(){ idbPut(json); }, 500);
 }
 function touch(){
   state.updatedAt = Date.now();
   saveLocal();
   queueRemote();
+  if (!persistAsked){
+    persistAsked = true;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); } catch(e){}
+  }
+}
+function countContent(st){
+  var n = 0;
+  st.rows.forEach(function(r){ if (hasRowContent(r)) n++; });
+  return n;
+}
+function restoreFromBackup(){
+  idbGet().then(function(json){
+    if (!json) return;
+    var bs;
+    try { bs = sane(JSON.parse(json)); } catch(e){ return; }
+    if (!bs || !hasContent(bs)) return;
+    if (!hasContent(state) || (bs.updatedAt || 0) > (state.updatedAt || 0)){
+      bs.cur = Math.min(state.cur, bs.rows.length - 1);
+      state = bs;
+      saveLocal();
+      renderRow();
+      if (!$('sheetList').hidden) renderList();
+      toast('已从备份恢复 ' + countContent(bs) + ' 份记录');
+    }
+  }).catch(function(){});
+}
+
+/* how many rated entries have not been exported yet */
+var EXP_KEY = 'qs-scoring-export-v1';
+function loadExp(){
+  try { var o = JSON.parse(localStorage.getItem(EXP_KEY)); if (o && typeof o.rated === 'number') return o; } catch(e){}
+  return {rated: 0, at: 0};
+}
+var expInfo = loadExp();
+function ratedCount(){
+  var n = 0;
+  state.rows.forEach(function(r){ if (calc(r).done) n++; });
+  return n;
+}
+function saveExp(){ try { localStorage.setItem(EXP_KEY, JSON.stringify(expInfo)); } catch(e){} }
+function markExported(){
+  expInfo = {rated: ratedCount(), at: Date.now()};
+  saveExp();
+  paintExport();
+}
+function paintExport(){
+  var pend = ratedCount() - expInfo.rated;
+  var b = $('exportText');
+  if (pend >= 8){ b.hidden = false; b.textContent = '已有 ' + pend + ' 份没导出，建议导出留底'; }
+  else b.hidden = true;
+  $('lastExport').textContent = expInfo.at ? ('上次导出：' + clock(expInfo.at) + '（当时已评 ' + expInfo.rated + ' 份）') : '还没有导出过。';
 }
 function hasContent(st){
   return st.rows.some(function(r){
@@ -419,6 +525,7 @@ function paintHeader(){
   var atEnd = state.cur === state.rows.length - 1;
   $('btnNext').disabled = atEnd && (!hasRowContent(row()) || state.rows.length >= MAX);
   $('btnNext').classList.toggle('ready', calc(row()).done);
+  paintExport();
 }
 function renderRow(){
   var r = row();
@@ -554,6 +661,10 @@ $('btnClear').addEventListener('click', function(){
   disarm();
   state = fresh();
   touch();
+  clearTimeout(backupTimer);
+  idbPut(JSON.stringify(state));
+  expInfo.rated = 0;
+  saveExp();
   renderRow();
   renderList();
   toast('已清空全部成绩');
@@ -595,6 +706,7 @@ function copyFrom(ta, okMsg){
   function fallback(){
     var ok = false;
     try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch(e){}
+    if (ok) markExported();
     toast(ok ? okMsg : '已选中文字，请长按选择“拷贝”');
   }
   ta.focus();
@@ -602,7 +714,7 @@ function copyFrom(ta, okMsg){
   try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
   try {
     if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(ta.value).then(function(){ toast(okMsg); }, fallback);
+      navigator.clipboard.writeText(ta.value).then(function(){ toast(okMsg); markExported(); }, fallback);
       return;
     }
   } catch(e){}
@@ -813,6 +925,7 @@ $('btnXlsx').addEventListener('click', function(){
   try { data = buildXlsx(); } catch(e){ toast('生成 Excel 失败，请改用“下载 CSV”'); return; }
   dl.save({filename: '期末汇报评分_' + stamp() + '.xlsx', data: data}).then(function(){
     toast('已生成 Excel 文件');
+    markExported();
   }, saveFail);
 });
 $('btnCsv').addEventListener('click', function(){
@@ -822,6 +935,7 @@ $('btnCsv').addEventListener('click', function(){
   var lines = t.rows.concat(t.stats).map(function(r){ return r.map(csvCell).join(','); });
   dl.save({filename: '期末汇报评分_' + stamp() + '.csv', data: '﻿' + lines.join('\r\n')}).then(function(){
     toast('已生成 CSV 文件');
+    markExported();
   }, saveFail);
 });
 var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -844,7 +958,7 @@ $('btnShare').addEventListener('click', function(){
   var data;
   try { data = buildXlsx(); } catch(e){ toast('生成 Excel 失败，请改用“下载 CSV”'); return; }
   var file = new File([data], '期末汇报评分_' + stamp() + '.xlsx', {type: XLSX_MIME});
-  navigator.share({files: [file], title: '期末汇报评分'}).catch(function(e){
+  navigator.share({files: [file], title: '期末汇报评分'}).then(function(){ markExported(); }).catch(function(e){
     toast(e && e.name === 'AbortError' ? '已取消' : '分享失败，请改用“下载 Excel 文件”');
   });
 });
@@ -865,6 +979,10 @@ function initDownloads(){
 }
 
 $('btnExport').addEventListener('click', function(){
+  buildExport();
+  openSheet('sheetExport');
+});
+$('exportText').addEventListener('click', function(){
   buildExport();
   openSheet('sheetExport');
 });
@@ -902,10 +1020,6 @@ if ('wakeLock' in navigator){
 
 /* ---------- cloud backup (optional; page works without it) ---------- */
 var ref = null, remoteBusy = false, remoteDirty = false, remoteTimer = null;
-function setSync(m){
-  var t = {local:'已自动保存在本机', pending:'保存中…', cloud:'已保存，云端有备份'};
-  $('syncText').textContent = t[m] || t.local;
-}
 function withTimeout(p, ms){
   return new Promise(function(res, rej){
     var t = setTimeout(function(){ rej(new Error('timeout')); }, ms);
@@ -972,6 +1086,7 @@ renderRow();
 setSync('local');
 initRemote();
 initDownloads();
+restoreFromBackup();
 })();
 </script>
 </body>
