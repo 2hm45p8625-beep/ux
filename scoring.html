@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>期末汇报评分</title>
+<link rel="icon" href="data:,">
+<style>
+/* layout: one group per screen; score buttons sit in thumb reach; fixed prev/next bar at the bottom */
+:root{
+  --bg:#f1f4f7;
+  --surface:#ffffff;
+  --ink:#0f1c27;
+  --muted:#566673;
+  --line:#d3dbe2;
+  --accent:#0a5aa8;
+  --accent-ink:#ffffff;
+  --accent-soft:#e1edf8;
+  --g4:#14693c; --g4-bg:#dcf1e4;
+  --g3:#0a5aa8; --g3-bg:#e1edf8;
+  --g2:#8f5200; --g2-bg:#fbebcf;
+  --g1:#a8231b; --g1-bg:#fbe0dd;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#10181f; --surface:#192530; --ink:#e8eef3; --muted:#9bacb9; --line:#2e3d4a;
+    --accent:#5fa8ee; --accent-ink:#06192b; --accent-soft:#1c3347;
+    --g4:#6fd39a; --g4-bg:#173a28;
+    --g3:#7db8f2; --g3-bg:#1c3347;
+    --g2:#f0b861; --g2-bg:#3d2d10;
+    --g1:#f5948c; --g1-bg:#431f1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10181f; --surface:#192530; --ink:#e8eef3; --muted:#9bacb9; --line:#2e3d4a;
+  --accent:#5fa8ee; --accent-ink:#06192b; --accent-soft:#1c3347;
+  --g4:#6fd39a; --g4-bg:#173a28;
+  --g3:#7db8f2; --g3-bg:#1c3347;
+  --g2:#f0b861; --g2-bg:#3d2d10;
+  --g1:#f5948c; --g1-bg:#431f1c;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);touch-action:manipulation}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+h1,h2{margin:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+.top-in,.status{max-width:560px;margin:0 auto}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pos{display:flex;align-items:baseline;gap:4px;flex:none}
+.pos-n{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.pos-of{color:var(--muted);font-size:15px}
+.live{flex:1;min-width:0;text-align:center;white-space:nowrap;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted);padding:4px 8px;border-radius:999px}
+.live.g4{background:var(--g4-bg);color:var(--g4)}
+.live.g3{background:var(--g3-bg);color:var(--g3)}
+.live.g2{background:var(--g2-bg);color:var(--g2)}
+.live.g1{background:var(--g1-bg);color:var(--g1)}
+.top-btns{display:flex;gap:8px;flex:none}
+.chip{min-height:44px;padding:0 13px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-weight:600;cursor:pointer}
+.status{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;color:var(--muted)}
+.link{border:0;background:none;padding:6px 0;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer}
+
+/* main */
+.wrap{max-width:560px;margin:0 auto;padding:12px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-size:14px;font-weight:600;color:var(--muted)}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{resize:vertical;min-height:80px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+
+.crits{display:flex;flex-direction:column;gap:10px}
+.crit{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.crit-name{font-size:16px;font-weight:700;line-height:1.2}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.sc{min-height:54px;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.sc b{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sc small{font-size:12px;color:var(--muted)}
+.sc[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.sc[aria-pressed="true"] small{color:inherit}
+
+.total{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.t-label{font-size:14px;color:var(--muted);font-weight:600}
+.t-num{font-size:44px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.t-hint{font-size:15px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border-radius:999px;font-weight:700;font-size:16px;white-space:nowrap}
+.pill[hidden]{display:none}
+.pill.g4,.rp.g4{background:var(--g4-bg);color:var(--g4)}
+.pill.g3,.rp.g3{background:var(--g3-bg);color:var(--g3)}
+.pill.g2,.rp.g2{background:var(--g2-bg);color:var(--g2)}
+.pill.g1,.rp.g1{background:var(--g1-bg);color:var(--g1)}
+
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar-in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.nav{min-height:52px;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer;border:1.5px solid var(--line);background:var(--surface)}
+.nav.prev{flex:1}
+.nav.next{flex:1.5;border-color:var(--accent);color:var(--accent)}
+.nav.next.ready{background:var(--accent);color:var(--accent-ink)}
+.nav:disabled{opacity:.4;cursor:default}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column}
+.sheet[hidden]{display:none}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+.sheet-head h2{font-size:20px}
+.sheet-body{flex:1;overflow:auto;width:100%;max-width:560px;margin:0 auto;padding:16px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.note{font-size:14px;color:var(--muted);margin:0}
+.note.warn{color:var(--g1);font-weight:600}
+.note[hidden]{display:none}
+.btn[hidden]{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.row{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:56px;padding:8px 12px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;cursor:pointer}
+.row.cur{border-color:var(--accent);background:var(--accent-soft)}
+.rn{font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted)}
+.rm{display:flex;flex-direction:column;min-width:0}
+.rname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rname.empty{color:var(--muted);font-weight:400}
+.rprod{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px;padding:4px 10px;border-radius:999px}
+.rp.none{background:transparent;color:var(--muted);font-weight:500;padding:0}
+.tools{display:flex;gap:10px}
+.btn{flex:1;min-height:50px;border-radius:12px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer}
+.btn.solid{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{border-color:var(--g1);color:var(--g1)}
+.btn.armed{background:var(--g1);color:var(--bg)}
+.exp{display:flex;flex-direction:column;gap:8px}
+.exp[hidden]{display:none}
+.more{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.more summary{min-height:50px;display:flex;align-items:center;padding:0 14px;font-weight:700;color:var(--accent);cursor:pointer}
+.more-in{padding:0 14px 14px;display:flex;flex-direction:column;gap:14px}
+.exp textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;min-height:150px;white-space:pre;overflow:auto}
+
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;font-weight:600;text-align:center}
+.toast[hidden]{display:none}
+
+#inName{background:var(--surface)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="pos"><span class="pos-of">第</span><span class="pos-n" id="posN">1</span><span class="pos-of">份</span></div>
+    <div class="live" id="live" aria-hidden="true">还差 4 项</div>
+    <div class="top-btns">
+      <button type="button" class="chip" id="btnList">名单</button>
+      <button type="button" class="chip" id="btnExport">导出</button>
+    </div>
+  </div>
+  <div class="status">
+    <span id="progText">已评 0 / 1</span>
+    <span id="syncText">已自动保存在本机</span>
+    <button type="button" class="link" id="btnAwake" hidden>屏幕常亮：关</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <input id="inName" type="text" maxlength="60" aria-label="小组 / 学号姓名" autocomplete="off" autocapitalize="off" enterkeyhint="next" placeholder="小组 / 学号姓名，例如：第3组 · 李同学等">
+
+  <section class="crits" id="crits" aria-label="评分"></section>
+
+  <section class="total" id="totalBox" aria-live="polite">
+    <div>
+      <div class="t-label">总分（满分 100）</div>
+      <div class="t-num" id="totalNum">—</div>
+    </div>
+    <div class="t-hint" id="totalHint">还差 4 项未打分</div>
+    <div class="pill g3" id="gradePill" hidden></div>
+  </section>
+
+  <section class="card" aria-label="产品与评语">
+    <div class="field">
+      <label for="inProd">产品名称</label>
+      <input id="inProd" type="text" maxlength="60" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="例如：校园拼单小程序">
+    </div>
+    <div class="field">
+      <label for="inNote">评语（选填）</label>
+      <textarea id="inNote" rows="3" maxlength="200" placeholder="可以用输入法的语音输入"></textarea>
+    </div>
+  </section>
+</main>
+
+<nav class="bar" aria-label="切换小组">
+  <div class="bar-in">
+    <button type="button" class="nav prev" id="btnPrev">← 上一份</button>
+    <button type="button" class="nav next" id="btnNext">下一份 →</button>
+  </div>
+</nav>
+
+<div class="sheet" id="sheetList" hidden role="dialog" aria-modal="true" aria-labelledby="listTitle">
+  <div class="sheet-head"><h2 id="listTitle">全部评分</h2><button type="button" class="chip" data-close>关闭</button></div>
+  <div class="sheet-body">
+    <div class="stats">
+      <div class="stat"><b id="stRated">0</b><span>已评</span></div>
+      <div class="stat"><b id="stAvg">—</b><span>平均分</span></div>
+      <div class="stat"><b id="stMax">—</b><span>最高分</span></div>
+      <div class="stat"><b id="stMin">—</b><span>最低分</span></div>
+    </div>
+    <button type="button" class="btn solid" id="btnTodo">跳到第一份没评完的</button>
+    <ul class="rows" id="rows"></ul>
+    <div class="tools">
+      <button type="button" class="btn" id="btnRoster">粘贴名单</button>
+      <button type="button" class="btn danger" id="btnClear">清空全部</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheetExport" hidden role="dialog" aria-modal="true" aria-labelledby="expTitle">
+  <div class="sheet-head"><h2 id="expTitle">导出成绩</h2><button type="button" class="chip" data-close>关闭</button></div>
+  <div class="sheet-body">
+    <section class="exp" id="dlBox">
+      <p class="note warn" id="wxNote" hidden>你现在是在微信（或 QQ、钉钉）里打开的，这类内置浏览器保存不了文件。请点右上角“···”，选“在浏览器中打开”（或把网址复制到 Safari / Chrome），再导出。</p>
+      <p class="note">生成和评分表同样版式的 Excel 文件，总分、等级、统计汇总都带公式，存到手机或发给自己后还能继续改分。评到一半也可以随时下载，再次下载得到的是更新后的新文件。</p>
+      <button type="button" class="btn solid" id="btnXlsx">下载 Excel 文件（.xlsx）</button>
+      <button type="button" class="btn solid" id="btnShare" hidden>发送 / 分享 Excel 文件…</button>
+      <button type="button" class="btn" id="btnCsv">下载 CSV（备用）</button>
+    </section>
+    <details class="more" id="copyBox">
+      <summary>复制粘贴到电脑上的 Excel 模板</summary>
+      <div class="more-in">
+        <p class="note">点“复制”，到电脑的 Excel 表里分别粘贴到下面指定的单元格。原模板只有 36 行，超过 36 份请直接用上面的“下载 Excel”。总分和等级的公式不会被覆盖。没有填名称的行，Excel 里不会显示总分。</p>
+        <div class="exp">
+          <label for="taScores">评分数据：粘贴到 B6</label>
+          <textarea id="taScores" readonly></textarea>
+          <button type="button" class="btn solid" id="btnCopyScores">复制评分数据</button>
+        </div>
+        <div class="exp">
+          <label for="taNotes">评语：粘贴到 J6</label>
+          <textarea id="taNotes" readonly></textarea>
+          <button type="button" class="btn solid" id="btnCopyNotes">复制评语</button>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="sheet" id="sheetRoster" hidden role="dialog" aria-modal="true" aria-labelledby="rosTitle">
+  <div class="sheet-head"><h2 id="rosTitle">粘贴名单</h2><button type="button" class="chip" data-close>关闭</button></div>
+  <div class="sheet-body">
+    <p class="note">每行一份，从第 1 份开始依次填入，最多 300 份。只改名称，不动已打的分。如果一行里有 Tab 分隔的第二列，会同时填入产品名称（在 Excel 里选中两列复制即可）。</p>
+    <div class="field">
+      <label for="taRoster">名单</label>
+      <textarea id="taRoster" rows="10" placeholder="第1组 · 张同学等&#10;第2组 · 王同学等"></textarea>
+    </div>
+    <button type="button" class="btn solid" id="btnRosterGo">导入</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+'use strict';
+
+var MAX = 300;
+var KEY = 'qs-scoring-v1';
+var CRIT = ['调研与分析','原型完整度','现场表达','完成度与用心程度'];
+var LBL = ['','不足','较弱','中等','良好','优秀'];
+function $(id){ return document.getElementById(id); }
+
+/* ---------- state ---------- */
+function blankRow(){ return {name:'', prod:'', s:[0,0,0,0], c:''}; }
+function fresh(){ return {v:2, updatedAt:0, cur:0, rows:[blankRow()]}; }
+function sane(st){
+  if (!st || typeof st !== 'object' || !Array.isArray(st.rows)) return null;
+  var base = {v:2, updatedAt:0, cur:0, rows:[]};
+  var len = Math.min(MAX, st.rows.length);
+  for (var i = 0; i < len; i++){
+    var r = st.rows[i], b = blankRow();
+    base.rows.push(b);
+    if (r && typeof r === 'object'){
+      b.name = String(r.name || '').slice(0, 60);
+      b.prod = String(r.prod || '').slice(0, 60);
+      b.c = String(r.c || '').slice(0, 200);
+      if (Array.isArray(r.s)){
+        for (var k = 0; k < 4; k++){
+          var v = Math.round(+r.s[k]);
+          b.s[k] = (v >= 1 && v <= 5) ? v : 0;
+        }
+      }
+    }
+  }
+  if (!base.rows.length) base.rows.push(blankRow());
+  var cur = parseInt(st.cur, 10);
+  base.cur = Math.min(base.rows.length - 1, Math.max(0, isNaN(cur) ? 0 : cur));
+  while (base.rows.length > 1 && base.rows.length - 1 > base.cur && !hasRowContent(base.rows[base.rows.length - 1])) base.rows.pop();
+  base.updatedAt = +st.updatedAt || 0;
+  return base;
+}
+function loadLocal(){
+  try { return sane(JSON.parse(localStorage.getItem(KEY))); } catch(e){ return null; }
+}
+var state = loadLocal() || fresh();
+
+function saveLocal(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+}
+function touch(){
+  state.updatedAt = Date.now();
+  saveLocal();
+  queueRemote();
+}
+function hasContent(st){
+  return st.rows.some(function(r){
+    return r.name || r.prod || r.c || r.s.some(function(x){ return x > 0; });
+  });
+}
+
+/* ---------- scoring (same rules as the Excel sheet) ---------- */
+function calc(r){
+  var sum = 0, missing = 0;
+  for (var k = 0; k < 4; k++){
+    if (r.s[k] > 0) sum += r.s[k]; else missing++;
+  }
+  return {done: missing === 0, total: missing === 0 ? sum * 5 : null, missing: missing};
+}
+function gradeOf(t){
+  if (t >= 90) return ['优秀','g4'];
+  if (t >= 75) return ['良好','g3'];
+  if (t >= 60) return ['合格','g2'];
+  return ['不足','g1'];
+}
+function row(){ return state.rows[state.cur]; }
+
+/* ---------- main view ---------- */
+var btns = [];
+function buildCrit(){
+  var host = $('crits');
+  CRIT.forEach(function(name, i){
+    var box = document.createElement('div');
+    box.className = 'crit';
+    var h = document.createElement('div');
+    h.className = 'crit-name';
+    h.textContent = name + '（1-5 分）';
+    var sc = document.createElement('div');
+    sc.className = 'scale';
+    sc.setAttribute('role', 'group');
+    sc.setAttribute('aria-label', name);
+    btns[i] = [];
+    for (var v = 1; v <= 5; v++){
+      (function(v){
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sc';
+        b.setAttribute('aria-pressed', 'false');
+        b.setAttribute('aria-label', name + ' ' + v + ' 分 ' + LBL[v]);
+        var n = document.createElement('b'); n.textContent = String(v);
+        var s = document.createElement('small'); s.textContent = LBL[v];
+        b.appendChild(n); b.appendChild(s);
+        b.addEventListener('click', function(){ setScore(i, v); });
+        sc.appendChild(b);
+        btns[i][v] = b;
+      })(v);
+    }
+    box.appendChild(h); box.appendChild(sc);
+    host.appendChild(box);
+  });
+}
+function setScore(i, v){
+  var r = row();
+  r.s[i] = (r.s[i] === v) ? 0 : v;
+  touch();
+  paintScores();
+  paintTotal();
+  paintHeader();
+}
+function paintScores(){
+  var r = row();
+  for (var i = 0; i < 4; i++){
+    for (var v = 1; v <= 5; v++){
+      btns[i][v].setAttribute('aria-pressed', r.s[i] === v ? 'true' : 'false');
+    }
+  }
+}
+function paintTotal(){
+  var c = calc(row());
+  var pill = $('gradePill');
+  var live = $('live');
+  if (c.done){
+    var g = gradeOf(c.total);
+    live.className = 'live ' + g[1];
+    live.textContent = c.total + ' ' + g[0];
+  } else {
+    live.className = 'live';
+    live.textContent = '还差 ' + c.missing + ' 项';
+  }
+  if (c.done){
+    $('totalNum').textContent = String(c.total);
+    $('totalHint').hidden = true;
+    pill.hidden = false;
+    pill.textContent = g[0];
+    pill.className = 'pill ' + g[1];
+  } else {
+    $('totalNum').textContent = '—';
+    $('totalHint').hidden = false;
+    $('totalHint').textContent = '还差 ' + c.missing + ' 项未打分';
+    pill.hidden = true;
+  }
+}
+function paintHeader(){
+  var rated = 0;
+  state.rows.forEach(function(r){ if (calc(r).done) rated++; });
+  $('posN').textContent = String(state.cur + 1);
+  $('progText').textContent = '已评 ' + rated + ' / ' + state.rows.length;
+  $('btnPrev').disabled = state.cur === 0;
+  var atEnd = state.cur === state.rows.length - 1;
+  $('btnNext').disabled = atEnd && (!hasRowContent(row()) || state.rows.length >= MAX);
+  $('btnNext').classList.toggle('ready', calc(row()).done);
+}
+function renderRow(){
+  var r = row();
+  $('inName').value = r.name;
+  $('inProd').value = r.prod;
+  $('inNote').value = r.c;
+  paintScores();
+  paintTotal();
+  paintHeader();
+}
+function go(i){
+  if (i < 0) return;
+  if (i >= state.rows.length){
+    if (state.rows.length >= MAX){ toast('最多 ' + MAX + ' 份'); return; }
+    while (state.rows.length <= i) state.rows.push(blankRow());
+  }
+  state.cur = i;
+  saveLocal();
+  renderRow();
+  window.scrollTo(0, 0);
+}
+
+$('inName').addEventListener('input', function(){ row().name = this.value.slice(0, 60); touch(); paintHeader(); });
+$('inProd').addEventListener('input', function(){ row().prod = this.value.slice(0, 60); touch(); paintHeader(); });
+$('inNote').addEventListener('input', function(){ row().c = this.value.slice(0, 200); touch(); paintHeader(); });
+$('btnPrev').addEventListener('click', function(){ go(state.cur - 1); });
+$('btnNext').addEventListener('click', function(){ go(state.cur + 1); });
+
+/* ---------- toast & sheets ---------- */
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.hidden = true; }, 2400);
+}
+function openSheet(id){
+  closeSheets();
+  var s = $(id);
+  s.hidden = false;
+  document.body.style.overflow = 'hidden';
+  var c = s.querySelector('[data-close]');
+  if (c) c.focus();
+}
+function closeSheets(){
+  ['sheetList','sheetExport','sheetRoster'].forEach(function(id){ $(id).hidden = true; });
+  document.body.style.overflow = '';
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function(b){
+  b.addEventListener('click', closeSheets);
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheets(); });
+
+/* ---------- list ---------- */
+function renderList(){
+  var ul = $('rows');
+  ul.textContent = '';
+  var totals = [];
+  state.rows.forEach(function(r, i){
+    var c = calc(r);
+    if (c.done) totals.push(c.total);
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'row' + (i === state.cur ? ' cur' : '');
+    var n = document.createElement('span'); n.className = 'rn'; n.textContent = String(i + 1);
+    var m = document.createElement('span'); m.className = 'rm';
+    var nm = document.createElement('span');
+    nm.className = 'rname' + (r.name ? '' : ' empty');
+    nm.textContent = r.name || '（未填名称）';
+    m.appendChild(nm);
+    if (r.prod){
+      var pr = document.createElement('span'); pr.className = 'rprod'; pr.textContent = r.prod;
+      m.appendChild(pr);
+    }
+    var rp = document.createElement('span');
+    if (c.done){
+      var g = gradeOf(c.total);
+      rp.className = 'rp ' + g[1];
+      rp.textContent = c.total + ' ' + g[0];
+    } else {
+      rp.className = 'rp none';
+      rp.textContent = c.missing === 4 ? '未评' : ('已打 ' + (4 - c.missing) + '/4');
+    }
+    b.appendChild(n); b.appendChild(m); b.appendChild(rp);
+    b.addEventListener('click', function(){ go(i); closeSheets(); });
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  $('stRated').textContent = String(totals.length);
+  if (totals.length){
+    var sum = totals.reduce(function(a, b){ return a + b; }, 0);
+    $('stAvg').textContent = (Math.round(sum / totals.length * 10) / 10).toFixed(1);
+    $('stMax').textContent = String(Math.max.apply(null, totals));
+    $('stMin').textContent = String(Math.min.apply(null, totals));
+  } else {
+    $('stAvg').textContent = '—'; $('stMax').textContent = '—'; $('stMin').textContent = '—';
+  }
+}
+$('btnList').addEventListener('click', function(){
+  renderList();
+  openSheet('sheetList');
+  var cur = $('rows').querySelector('.cur');
+  if (cur && cur.scrollIntoView) cur.scrollIntoView({block:'center'});
+});
+
+$('btnTodo').addEventListener('click', function(){
+  var idx = -1;
+  for (var i = 0; i < state.rows.length; i++){ if (!calc(state.rows[i]).done){ idx = i; break; } }
+  closeSheets();
+  if (idx < 0){ toast('现有的都评完了，点“下一份”可以新增'); return; }
+  go(idx);
+});
+
+var armTimer = null;
+function disarm(){
+  clearTimeout(armTimer);
+  var b = $('btnClear');
+  b.classList.remove('armed');
+  b.textContent = '清空全部';
+  b.dataset.armed = '';
+}
+$('btnClear').addEventListener('click', function(){
+  var b = this;
+  if (!b.dataset.armed){
+    b.dataset.armed = '1';
+    b.classList.add('armed');
+    b.textContent = '再点一次，确认清空';
+    armTimer = setTimeout(disarm, 4000);
+    return;
+  }
+  disarm();
+  state = fresh();
+  touch();
+  renderRow();
+  renderList();
+  toast('已清空全部成绩');
+});
+
+/* ---------- roster ---------- */
+$('btnRoster').addEventListener('click', function(){
+  $('taRoster').value = '';
+  openSheet('sheetRoster');
+});
+$('btnRosterGo').addEventListener('click', function(){
+  var lines = $('taRoster').value.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, MAX);
+  if (!lines.length){ toast('先粘贴名单'); return; }
+  while (state.rows.length < lines.length) state.rows.push(blankRow());
+  lines.forEach(function(ln, i){
+    var p = ln.split('\t');
+    state.rows[i].name = p[0].trim().slice(0, 60);
+    if (p.length > 1 && p[1].trim()) state.rows[i].prod = p[1].trim().slice(0, 60);
+  });
+  touch();
+  renderRow();
+  renderList();
+  openSheet('sheetList');
+  toast('已导入 ' + lines.length + ' 份');
+});
+
+/* ---------- export ---------- */
+function flat(s){ return String(s).replace(/[\t\r\n]+/g, ' ').trim(); }
+function buildExport(){
+  var a = [], b = [];
+  state.rows.forEach(function(r){
+    a.push([flat(r.name), flat(r.prod)].concat(r.s.map(function(x){ return x ? String(x) : ''; })).join('\t'));
+    b.push(flat(r.c));
+  });
+  $('taScores').value = a.join('\n');
+  $('taNotes').value = b.join('\n');
+}
+function copyFrom(ta, okMsg){
+  function fallback(){
+    var ok = false;
+    try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch(e){}
+    toast(ok ? okMsg : '已选中文字，请长按选择“拷贝”');
+  }
+  ta.focus();
+  ta.select();
+  try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(ta.value).then(function(){ toast(okMsg); }, fallback);
+      return;
+    }
+  } catch(e){}
+  fallback();
+}
+/* ---------- file download (.xlsx / .csv) ---------- */
+var dl = null;
+
+/* minimal .xlsx writer: a stored (uncompressed) zip of a few XML parts, no external library */
+var CRC_T = null;
+function crc32(b){
+  if (!CRC_T){
+    CRC_T = [];
+    for (var n = 0; n < 256; n++){
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_T[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < b.length; i++) crc = CRC_T[(crc ^ b[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function u8(s){ return new TextEncoder().encode(s); }
+function zipStore(files){
+  var parts = [], cds = [], off = 0;
+  files.forEach(function(f){
+    var nb = u8(f.name), crc = crc32(f.data), sz = f.data.length;
+    var h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(8, 0, true); h.setUint16(10, 0, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true);
+    h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), nb, f.data);
+    var c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true);
+    c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true);
+    c.setUint16(28, nb.length, true); c.setUint16(30, 0, true); c.setUint16(32, 0, true);
+    c.setUint16(34, 0, true); c.setUint16(36, 0, true); c.setUint32(38, 0, true); c.setUint32(42, off, true);
+    cds.push(new Uint8Array(c.buffer), nb);
+    off += 30 + nb.length + sz;
+  });
+  var cdSize = 0;
+  cds.forEach(function(x){ cdSize += x.length; });
+  var e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(4, 0, true); e.setUint16(6, 0, true);
+  e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, off, true); e.setUint16(20, 0, true);
+  var all = parts.concat(cds, [new Uint8Array(e.buffer)]);
+  var total = 0;
+  all.forEach(function(x){ total += x.length; });
+  var out = new Uint8Array(total), p = 0;
+  all.forEach(function(x){ out.set(x, p); p += x.length; });
+  return out;
+}
+function esc(s){
+  return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function cStr(ref, s, txt){
+  if (txt === '' || txt === null || txt === undefined) return '<c r="' + ref + '" s="' + s + '"/>';
+  return '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + esc(txt) + '</t></is></c>';
+}
+function cNum(ref, s, n){
+  if (!n) return '<c r="' + ref + '" s="' + s + '"/>';
+  return '<c r="' + ref + '" s="' + s + '"><v>' + n + '</v></c>';
+}
+function cF(ref, s, f, val){
+  var fe = esc(f);
+  if (typeof val === 'number') return '<c r="' + ref + '" s="' + s + '"><f>' + fe + '</f><v>' + val + '</v></c>';
+  return '<c r="' + ref + '" s="' + s + '" t="str"><f>' + fe + '</f><v>' + esc(val) + '</v></c>';
+}
+function buildXlsx(){
+  var HDR = ['序号', '小组 / 学号姓名', '产品名称'].concat(CRIT, ['总分\n(满分100)', '等级', '评语（选填）']);
+  var NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  var M = 1;
+  state.rows.forEach(function(r, i){ if (hasRowContent(r)) M = i + 1; });
+  var first = 5, last = first + M - 1;
+  var rows = [];
+  var note = '打分标准（凭现场印象打分即可，无需对照细则）：5分=优秀　4分=良好　3分=中等　2分=较弱　1分=不足。总分、等级由公式自动计算。导出日期：' + stamp();
+  rows.push('<row r="1" ht="30" customHeight="1">' + cStr('A1', 1, '学生期末汇报快速评分表') + '</row>');
+  rows.push('<row r="2" ht="34" customHeight="1">' + cStr('A2', 7, note) + '</row>');
+  var hc = '';
+  for (var h = 0; h < 10; h++) hc += cStr('ABCDEFGHIJ'.charAt(h) + '4', 2, HDR[h]);
+  rows.push('<row r="4" ht="36" customHeight="1">' + hc + '</row>');
+  var totals = [];
+  state.rows.forEach(function(r, i){
+    if (i >= M) return;
+    var n = first + i, c = calc(r);
+    if (c.done) totals.push(c.total);
+    var g = c.done ? gradeOf(c.total)[0] : '';
+    var fH = 'IF(COUNT(D' + n + ':G' + n + ')=4,SUM(D' + n + ':G' + n + ')*5,"")';
+    var fI = 'IF(H' + n + '="","",IF(H' + n + '>=90,"优秀",IF(H' + n + '>=75,"良好",IF(H' + n + '>=60,"合格","不足"))))';
+    rows.push('<row r="' + n + '" ht="22" customHeight="1">' +
+      cNum('A' + n, 4, i + 1) + cStr('B' + n, 3, r.name) + cStr('C' + n, 3, r.prod) +
+      cNum('D' + n, 4, r.s[0]) + cNum('E' + n, 4, r.s[1]) + cNum('F' + n, 4, r.s[2]) + cNum('G' + n, 4, r.s[3]) +
+      cF('H' + n, 5, fH, c.done ? c.total : '') + cF('I' + n, 5, fI, g) + cStr('J' + n, 3, r.c) + '</row>');
+  });
+  var rng = 'H' + first + ':H' + last;
+  var cnt = totals.length, sum = totals.reduce(function(a, b){ return a + b; }, 0);
+  var st = [
+    ['已评份数', 'COUNT(' + rng + ')', cnt],
+    ['平均分', 'IF(COUNT(' + rng + ')=0,"",ROUND(AVERAGE(' + rng + '),1))', cnt ? Math.round(sum / cnt * 10) / 10 : ''],
+    ['最高分', 'IF(COUNT(' + rng + ')=0,"",MAX(' + rng + '))', cnt ? Math.max.apply(null, totals) : ''],
+    ['最低分', 'IF(COUNT(' + rng + ')=0,"",MIN(' + rng + '))', cnt ? Math.min.apply(null, totals) : '']
+  ];
+  var sr = last + 2;
+  rows.push('<row r="' + sr + '">' + cStr('A' + sr, 6, '统计汇总') + '</row>');
+  var merges = ['A1:J1', 'A2:J2'];
+  st.forEach(function(x, i){
+    var n = sr + 1 + i;
+    rows.push('<row r="' + n + '" ht="22" customHeight="1">' + cStr('A' + n, 6, x[0]) + cStr('B' + n, 6, '') + cF('C' + n, 5, x[1], x[2]) + '</row>');
+    merges.push('A' + n + ':B' + n);
+  });
+  var widths = [6, 26, 22, 13, 13, 13, 13, 12, 9, 42], cols = '';
+  widths.forEach(function(w, i){ cols += '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; });
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet ' + NS + '><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="16"/><cols>' + cols + '</cols><sheetData>' + rows.join('') + '</sheetData>' +
+    '<mergeCells count="' + merges.length + '">' + merges.map(function(m){ return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' +
+    '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+  var line = '<border><left style="thin"><color rgb="FFB7C2CC"/></left><right style="thin"><color rgb="FFB7C2CC"/></right><top style="thin"><color rgb="FFB7C2CC"/></top><bottom style="thin"><color rgb="FFB7C2CC"/></bottom><diagonal/></border>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet ' + NS + '>' +
+    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF566673"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE1EDF8"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + line + '</borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="8">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook ' + NS + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="评分表" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>';
+  var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  return zipStore([
+    {name: '[Content_Types].xml', data: u8(ct)},
+    {name: '_rels/.rels', data: u8(rels)},
+    {name: 'xl/workbook.xml', data: u8(wb)},
+    {name: 'xl/_rels/workbook.xml.rels', data: u8(wbRels)},
+    {name: 'xl/styles.xml', data: u8(styles)},
+    {name: 'xl/worksheets/sheet1.xml', data: u8(sheet)}
+  ]);
+}
+function hasRowContent(r){ return !!(r.name || r.prod || r.c || r.s.some(function(x){ return x > 0; })); }
+function tableData(){
+  var head = ['序号', '小组 / 学号姓名', '产品名称'].concat(CRIT, ['总分（满分100）', '等级', '评语']);
+  var out = [head], totals = [];
+  state.rows.forEach(function(r, i){
+    if (!hasRowContent(r)) return;
+    var c = calc(r);
+    if (c.done) totals.push(c.total);
+    out.push([i + 1, r.name || null, r.prod || null]
+      .concat(r.s.map(function(x){ return x || null; }))
+      .concat([c.done ? c.total : null, c.done ? gradeOf(c.total)[0] : null, r.c || null]));
+  });
+  var n = out.length - 1;
+  var stats = [[], ['统计汇总'], ['已评份数', totals.length]];
+  if (totals.length){
+    var sum = totals.reduce(function(a, b){ return a + b; }, 0);
+    stats.push(['平均分', Math.round(sum / totals.length * 10) / 10]);
+    stats.push(['最高分', Math.max.apply(null, totals)]);
+    stats.push(['最低分', Math.min.apply(null, totals)]);
+  }
+  return {rows: out, stats: stats, count: n};
+}
+function stamp(){
+  var d = new Date(), p = function(x){ return (x < 10 ? '0' : '') + x; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function csvCell(v){
+  if (v === null || v === undefined) return '';
+  var s = String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function saveFail(e){
+  var code = e && e.code;
+  if (code === 'declined') toast('已取消');
+  else if (code === 'host_unavailable') toast('当前 App 不能保存文件，请用手机浏览器打开本页再下载，或用下面的复制方式');
+  else if (code === 'rate_limited') toast('请稍等一下再点');
+  else toast('保存失败，可以用下面的复制方式');
+  try { if (code && code !== 'declined' && code !== 'rate_limited') $('copyBox').open = true; } catch(x){}
+}
+$('btnXlsx').addEventListener('click', function(){
+  if (!dl){ toast('下载功能还在准备，稍等一下再点'); return; }
+  if (tableData().count === 0){ toast('还没有任何评分'); return; }
+  var data;
+  try { data = buildXlsx(); } catch(e){ toast('生成 Excel 失败，请改用“下载 CSV”'); return; }
+  dl.save({filename: '期末汇报评分_' + stamp() + '.xlsx', data: data}).then(function(){
+    toast('已生成 Excel 文件');
+  }, saveFail);
+});
+$('btnCsv').addEventListener('click', function(){
+  if (!dl){ toast('下载功能还在准备，稍等一下再点'); return; }
+  var t = tableData();
+  if (t.count === 0){ toast('还没有任何评分'); return; }
+  var lines = t.rows.concat(t.stats).map(function(r){ return r.map(csvCell).join(','); });
+  dl.save({filename: '期末汇报评分_' + stamp() + '.csv', data: '﻿' + lines.join('\r\n')}).then(function(){
+    toast('已生成 CSV 文件');
+  }, saveFail);
+});
+var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/* outside Claude (e.g. GitHub Pages): save through the browser itself */
+function standaloneSave(req){
+  return new Promise(function(res){
+    var isX = /\.xlsx$/i.test(req.filename);
+    var blob = new Blob([req.data], {type: isX ? XLSX_MIME : 'text/csv;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = req.filename; a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 30000);
+    res({status: 'saved'});
+  });
+}
+$('btnShare').addEventListener('click', function(){
+  if (tableData().count === 0){ toast('还没有任何评分'); return; }
+  var data;
+  try { data = buildXlsx(); } catch(e){ toast('生成 Excel 失败，请改用“下载 CSV”'); return; }
+  var file = new File([data], '期末汇报评分_' + stamp() + '.xlsx', {type: XLSX_MIME});
+  navigator.share({files: [file], title: '期末汇报评分'}).catch(function(e){
+    toast(e && e.name === 'AbortError' ? '已取消' : '分享失败，请改用“下载 Excel 文件”');
+  });
+});
+function initDownloads(){
+  if (typeof claude === 'undefined' || !claude || !claude.use){
+    dl = {save: standaloneSave};
+    if (/MicroMessenger|QQ\/|DingTalk|Weibo/i.test(navigator.userAgent)) $('wxNote').hidden = false;
+    try {
+      var tf = new File(['x'], 't.xlsx', {type: XLSX_MIME});
+      if (navigator.share && navigator.canShare && navigator.canShare({files: [tf]})) $('btnShare').hidden = false;
+    } catch(e){}
+    return;
+  }
+  claude.use('downloads').then(function(d){
+    if (d){ dl = d; }
+    else { $('dlBox').hidden = true; $('copyBox').open = true; }
+  }, function(){ $('dlBox').hidden = true; $('copyBox').open = true; });
+}
+
+$('btnExport').addEventListener('click', function(){
+  buildExport();
+  openSheet('sheetExport');
+});
+$('btnCopyScores').addEventListener('click', function(){ copyFrom($('taScores'), '评分数据已复制'); });
+$('btnCopyNotes').addEventListener('click', function(){ copyFrom($('taNotes'), '评语已复制'); });
+
+/* ---------- keep screen on ---------- */
+var wl = null, awakeWanted = false;
+function paintAwake(){ $('btnAwake').textContent = '屏幕常亮：' + (awakeWanted ? '开' : '关'); }
+function requestAwake(){
+  return navigator.wakeLock.request('screen').then(function(l){
+    wl = l;
+    l.addEventListener('release', function(){ wl = null; });
+  });
+}
+if ('wakeLock' in navigator){
+  $('btnAwake').hidden = false;
+  $('btnAwake').addEventListener('click', function(){
+    if (awakeWanted){
+      awakeWanted = false;
+      if (wl){ wl.release().catch(function(){}); wl = null; }
+      paintAwake();
+      return;
+    }
+    requestAwake().then(function(){
+      awakeWanted = true; paintAwake(); toast('屏幕将保持常亮');
+    }, function(){
+      toast('当前环境不支持常亮，可在手机设置里调长自动锁屏时间');
+    });
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible' && awakeWanted && !wl) requestAwake().catch(function(){});
+  });
+}
+
+/* ---------- cloud backup (optional; page works without it) ---------- */
+var ref = null, remoteBusy = false, remoteDirty = false, remoteTimer = null;
+function setSync(m){
+  var t = {local:'已自动保存在本机', pending:'保存中…', cloud:'已保存，云端有备份'};
+  $('syncText').textContent = t[m] || t.local;
+}
+function withTimeout(p, ms){
+  return new Promise(function(res, rej){
+    var t = setTimeout(function(){ rej(new Error('timeout')); }, ms);
+    p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); });
+  });
+}
+function queueRemote(){
+  if (!ref) return;
+  remoteDirty = true;
+  setSync('pending');
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(flushRemote, 1500);
+}
+function flushRemote(){
+  if (!ref || !remoteDirty) return;
+  if (remoteBusy){ remoteTimer = setTimeout(flushRemote, 800); return; }
+  remoteBusy = true;
+  remoteDirty = false;
+  var snapshot = JSON.parse(JSON.stringify(state));
+  ref.set({state: snapshot, updatedAt: snapshot.updatedAt}).then(function(){
+    remoteBusy = false;
+    setSync(remoteDirty ? 'pending' : 'cloud');
+    if (remoteDirty) queueRemote();
+  }, function(){
+    remoteBusy = false;
+    setSync('local');
+  });
+}
+function initRemote(){
+  if (typeof claude === 'undefined' || !claude || !claude.use) return;
+  Promise.all([claude.use('user'), claude.use('db')]).then(function(a){
+    var user = a[0], db = a[1];
+    if (!user || !db) return null;
+    return user.id().then(function(uid){
+      if (!uid) return null;
+      ref = db.doc('data/users/' + uid + '/scoring');
+      return withTimeout(ref.get(), 10000);
+    });
+  }).then(function(snap){
+    if (!ref || !snap) return;
+    var d = snap.exists ? snap.data() : null;
+    var remoteAt = (d && +d.updatedAt) || 0;
+    var rs = d && d.state ? sane(d.state) : null;
+    if (rs && remoteAt > (state.updatedAt || 0)){
+      rs.cur = Math.min(state.cur, rs.rows.length - 1);
+      rs.updatedAt = remoteAt;
+      state = rs;
+      saveLocal();
+      renderRow();
+      if (!$('sheetList').hidden) renderList();
+      setSync('cloud');
+    } else if (hasContent(state) && (state.updatedAt || 0) > remoteAt){
+      remoteDirty = true;
+      flushRemote();
+    } else {
+      setSync('cloud');
+    }
+  }).catch(function(){ ref = null; setSync('local'); });
+}
+
+/* ---------- start ---------- */
+buildCrit();
+renderRow();
+setSync('local');
+initRemote();
+initDownloads();
+})();
+</script>
+</body>
+</html>
